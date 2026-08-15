@@ -1,6 +1,9 @@
 import random
 import tkinter as tk
 
+from agent import SearchAgent
+
+
 
 class VisualGridHuntGame:
     """
@@ -693,7 +696,7 @@ class GridGameGUI:
 
         # Keep ModelBasedAgent for now.
         # Practical 03 SearchAgent will replace this later.
-        self.agent = ModelBasedAgent()
+        self.agent = SearchAgent()
 
         def step():
 
