@@ -5,171 +5,160 @@ import heapq
 
 
 class SearchAgent:
-    """
-    Goal-Based / Planning Agent.
 
-    Implements:
-    - Breadth-First Search (BFS)
-    - Depth-First Search (DFS)
-    - Uniform-Cost Search (UCS)
-    """
+    def __init__(self):
 
-    def __init__(self, algorithm="BFS"):
+        # Required by Practical 03
         self.plan = []
-        self.active_algo = algorithm.upper()
 
-        if self.active_algo not in ["BFS", "DFS", "UCS"]:
-            raise ValueError(
-                "Algorithm must be BFS, DFS, or UCS."
-            )
+        # Change between BFS, DFS, UCS and A*
+        self.active_algo = "ASTAR"
 
-    def _get_directions(self):
-        """
-        Return possible actions and their coordinate changes.
-        """
+    # ---------------------------------------------------------
+    # Heuristic Functions
+    # ---------------------------------------------------------
 
-        return [
-            ("Up", 0, 1),
-            ("Right", 1, 0),
-            ("Down", 0, -1),
-            ("Left", -1, 0)
-        ]
+    def manhattan_distance(self, pos, goal):
+        return abs(pos[0] - goal[0]) + abs(pos[1] - goal[1])
 
-    def _is_valid_state(self, state, walls, grid_size):
-        """
-        Check whether a state is inside the grid
-        and is not a wall.
-        """
+    def euclidean_distance(self, pos, goal):
+        return ((pos[0] - goal[0]) ** 2 +
+                (pos[1] - goal[1]) ** 2) ** 0.5
+
+    # ---------------------------------------------------------
+    # Get valid neighbouring cells
+    # ---------------------------------------------------------
+
+    def get_neighbors(self, state, grid_size, walls):
 
         x, y = state
+
         width, height = grid_size
 
-        return (
-            0 <= x < width
-            and 0 <= y < height
-            and state not in walls
-        )
-
-    def bfs_search(self, start, goal, walls, grid_size):
-        """
-        Breadth-First Search.
-
-        Uses:
-        - FIFO queue
-        - reached set
-
-        BFS finds the shortest path when all actions
-        have equal cost.
-        """
-
-        frontier = deque()
-        frontier.append((start, []))
-
-        reached = {start}
-
-        while frontier:
-
-            current, path = frontier.popleft()
-
-            if current == goal:
-                return path
-
-            for action, dx, dy in self._get_directions():
-
-                next_state = (
-                    current[0] + dx,
-                    current[1] + dy
-                )
-
-                if self._is_valid_state(
-                    next_state,
-                    walls,
-                    grid_size
-                ):
-
-                    if next_state not in reached:
-
-                        reached.add(next_state)
-
-                        frontier.append(
-                            (
-                                next_state,
-                                path + [action]
-                            )
-                        )
-
-        return []
-
-    def dfs_search(self, start, goal, walls, grid_size):
-        """
-        Depth-First Search.
-
-        Uses:
-        - LIFO stack
-        - reached set
-        """
-
-        frontier = [
-            (start, [])
+        possible_moves = [
+            ((x, y + 1), "Up"),
+            ((x, y - 1), "Down"),
+            ((x - 1, y), "Left"),
+            ((x + 1, y), "Right")
         ]
 
+        neighbors = []
+
+        for next_state, action in possible_moves:
+
+            nx, ny = next_state
+
+            # Check grid boundaries
+            if nx < 0 or nx >= width:
+                continue
+
+            if ny < 0 or ny >= height:
+                continue
+
+            # Check wall
+            if next_state in walls:
+                continue
+
+            neighbors.append((next_state, action))
+
+        return neighbors
+
+    # ---------------------------------------------------------
+    # BFS
+    # ---------------------------------------------------------
+
+    def bfs_search(self, start, goal, grid_size, walls):
+
+        frontier = deque()
+
+        frontier.append(
+            (start, [])
+        )
+
         reached = {start}
 
         while frontier:
 
-            current, path = frontier.pop()
+            state, path = frontier.popleft()
 
-            if current == goal:
+            # Goal found
+            if state == goal:
                 return path
 
-            for action, dx, dy in self._get_directions():
+            for next_state, action in self.get_neighbors(
+                state,
+                grid_size,
+                walls
+            ):
 
-                next_state = (
-                    current[0] + dx,
-                    current[1] + dy
-                )
+                if next_state not in reached:
 
-                if self._is_valid_state(
-                    next_state,
-                    walls,
-                    grid_size
-                ):
+                    reached.add(next_state)
 
-                    if next_state not in reached:
-
-                        reached.add(next_state)
-
-                        frontier.append(
-                            (
-                                next_state,
-                                path + [action]
-                            )
+                    frontier.append(
+                        (
+                            next_state,
+                            path + [action]
                         )
+                    )
 
         return []
 
-    def ucs_search(self, start, goal, walls, grid_size):
-        """
-        Uniform-Cost Search.
+    # ---------------------------------------------------------
+    # DFS
+    # ---------------------------------------------------------
 
-        Uses a priority queue ordered by
-        total path cost g(n).
-
-        Every movement has cost 1 in this grid.
-        """
+    def dfs_search(self, start, goal, grid_size, walls):
 
         frontier = []
 
+        frontier.append(
+            (start, [])
+        )
+
+        reached = {start}
+
+        while frontier:
+
+            state, path = frontier.pop()
+
+            # Goal found
+            if state == goal:
+                return path
+
+            for next_state, action in self.get_neighbors(
+                state,
+                grid_size,
+                walls
+            ):
+
+                if next_state not in reached:
+
+                    reached.add(next_state)
+
+                    frontier.append(
+                        (
+                            next_state,
+                            path + [action]
+                        )
+                    )
+
+        return []
+
+    # ---------------------------------------------------------
+    # UCS
+    # ---------------------------------------------------------
+
+    def ucs_search(self, start, goal, grid_size, walls):
+
+        frontier = []
+
+        # (cost, counter, state, path)
         counter = 0
 
         heapq.heappush(
             frontier,
-            (
-                0,
-                counter,
-                start,
-                []
-            )
+            (0, counter, start, [])
         )
 
         reached = {
@@ -178,173 +167,276 @@ class SearchAgent:
 
         while frontier:
 
-            cost, _, current, path = heapq.heappop(
+            cost, _, state, path = heapq.heappop(
                 frontier
             )
 
-            if cost > reached.get(
-                current,
-                float("inf")
-            ):
-                continue
-
-            if current == goal:
+            # Goal found
+            if state == goal:
                 return path
 
-            for action, dx, dy in self._get_directions():
+            for next_state, action in self.get_neighbors(
+                state,
+                grid_size,
+                walls
+            ):
 
-                next_state = (
-                    current[0] + dx,
-                    current[1] + dy
-                )
+                new_cost = cost + 1
 
-                if self._is_valid_state(
-                    next_state,
-                    walls,
-                    grid_size
+                if (
+                    next_state not in reached
+                    or new_cost < reached[next_state]
                 ):
 
-                    new_cost = cost + 1
+                    reached[next_state] = new_cost
 
-                    old_cost = reached.get(
-                        next_state,
-                        float("inf")
-                    )
+                    counter += 1
 
-                    if new_cost < old_cost:
-
-                        reached[next_state] = new_cost
-
-                        counter += 1
-
-                        heapq.heappush(
-                            frontier,
-                            (
-                                new_cost,
-                                counter,
-                                next_state,
-                                path + [action]
-                            )
+                    heapq.heappush(
+                        frontier,
+                        (
+                            new_cost,
+                            counter,
+                            next_state,
+                            path + [action]
                         )
+                    )
 
         return []
 
-    def _manhattan_distance(self, position_a, position_b):
-        """
-        Calculate Manhattan distance between two grid cells.
-        """
+    # ---------------------------------------------------------
+    # A* Search
+    # ---------------------------------------------------------
 
-        return (
-            abs(position_a[0] - position_b[0])
-            + abs(position_a[1] - position_b[1])
+    def astar_search(
+        self,
+        start_pos,
+        goal_pos,
+        walls,
+        grid_size,
+        heuristic_type="manhattan"
+    ):
+
+        frontier = []
+
+        # (f_cost, g_cost, current_pos, path_taken)
+
+        start_h = self.manhattan_distance(
+            start_pos,
+            goal_pos
         )
 
-    def _find_closest_food(self, current_position, food):
-        """
-        Find the food pellet with the smallest
-        Manhattan distance from the agent.
-        """
-
-        return min(
-            food,
-            key=lambda item: self._manhattan_distance(
-                current_position,
-                item
+        heapq.heappush(
+            frontier,
+            (
+                start_h,
+                0,
+                start_pos,
+                []
             )
         )
 
-    def sense_and_act(self, percept: dict) -> str:
-        """
-        Create a complete search plan when the current
-        plan is empty, then execute one action at a time.
-        """
+        reached_states = set()
 
-        current_position = tuple(
-            percept["position"]
-        )
+        while frontier:
 
-        all_food = [
-            tuple(food)
-            for food in percept["all_food"]
-        ]
-
-        walls = {
-            tuple(wall)
-            for wall in percept["walls"]
-        }
-
-        grid_size = percept["grid_size"]
-
-        # No food remains.
-        if not all_food:
-            return "Up"
-
-        # Build a new plan only when the previous plan is empty.
-        if not self.plan:
-
-            target = self._find_closest_food(
-                current_position,
-                all_food
+            f_cost, g_cost, current_pos, path_taken = heapq.heappop(
+                frontier
             )
+
+            # Goal found
+            if current_pos == goal_pos:
+                return path_taken
+
+            if current_pos in reached_states:
+                continue
+
+            reached_states.add(current_pos)
+
+            for next_pos, action in self.get_neighbors(
+                current_pos,
+                grid_size,
+                walls
+            ):
+
+                if next_pos in reached_states:
+                    continue
+
+                # g(n)
+                new_g = g_cost + 1
+
+                # h(n)
+                if heuristic_type == "euclidean":
+
+                    new_h = self.euclidean_distance(
+                        next_pos,
+                        goal_pos
+                    )
+
+                else:
+
+                    new_h = self.manhattan_distance(
+                        next_pos,
+                        goal_pos
+                    )
+
+                # f(n) = g(n) + h(n)
+                new_f = new_g + new_h
+
+                heapq.heappush(
+                    frontier,
+                    (
+                        new_f,
+                        new_g,
+                        next_pos,
+                        path_taken + [action]
+                    )
+                )
+
+        return []
+
+    # ---------------------------------------------------------
+    # Find closest food
+    # ---------------------------------------------------------
+
+    def find_closest_food(
+        self,
+        start,
+        food_positions,
+        grid_size,
+        walls
+    ):
+
+        best_path = None
+        best_food = None
+
+        for food in food_positions:
 
             if self.active_algo == "BFS":
 
-                self.plan = self.bfs_search(
-                    current_position,
-                    target,
-                    walls,
-                    grid_size
+                path = self.bfs_search(
+                    start,
+                    food,
+                    grid_size,
+                    walls
                 )
 
             elif self.active_algo == "DFS":
 
-                self.plan = self.dfs_search(
-                    current_position,
-                    target,
-                    walls,
-                    grid_size
+                path = self.dfs_search(
+                    start,
+                    food,
+                    grid_size,
+                    walls
                 )
 
             elif self.active_algo == "UCS":
 
-                self.plan = self.ucs_search(
-                    current_position,
-                    target,
-                    walls,
-                    grid_size
+                path = self.ucs_search(
+                    start,
+                    food,
+                    grid_size,
+                    walls
                 )
 
-        # Execute the next planned action.
-        if self.plan:
-            return self.plan.pop(0)
+            elif self.active_algo == "ASTAR":
 
-        # Fallback if no path exists.
-        return self._safe_fallback(
-            current_position,
-            walls,
-            grid_size
-        )
+                path = self.astar_search(
+                    start,
+                    food,
+                    walls,
+                    grid_size,
+                    "manhattan"
+                )
 
-    def _safe_fallback(self, position, walls, grid_size):
-        """
-        Return a valid movement if the search cannot
-        find a path to food.
-        """
+            else:
 
-        x, y = position
+                path = self.bfs_search(
+                    start,
+                    food,
+                    grid_size,
+                    walls
+                )
 
-        for action, dx, dy in self._get_directions():
+            # Ignore unreachable food
+            if path == [] and start != food:
+                continue
 
-            next_state = (
-                x + dx,
-                y + dy
+            if best_path is None or len(path) < len(best_path):
+
+                best_path = path
+                best_food = food
+
+        if best_path is None:
+
+            return []
+
+        return best_path
+
+    # ---------------------------------------------------------
+    # Sense and Act
+    # ---------------------------------------------------------
+
+    def sense_and_act(self, percept, current_position):
+
+        # If there is no current plan,
+        # calculate a new plan.
+        if not self.plan:
+
+            grid_size = percept["grid_size"]
+
+            walls = set(
+                tuple(wall)
+                for wall in percept["walls"]
             )
 
-            if self._is_valid_state(
-                next_state,
-                walls,
-                grid_size
-            ):
-                return action
+            all_food = [
+                tuple(food)
+                for food in percept["all_food"]
+            ]
+
+            # No food remaining
+            if not all_food:
+                return "Up"
+
+            # Create a plan
+            self.plan = self.find_closest_food(
+                current_position,
+                all_food,
+                grid_size,
+                walls
+            )
+
+        # Execute next action
+        if self.plan:
+
+            return self.plan.pop(0)
 
         return "Up"
+
+
+# ---------------------------------------------------------
+# Testing
+# ---------------------------------------------------------
+
+if __name__ == "__main__":
+
+    agent = SearchAgent()
+
+    start = (0, 0)
+    goal = (3, 4)
+
+    print("Manhattan:", agent.manhattan_distance(start, goal))
+    print("Euclidean:", agent.euclidean_distance(start, goal))
+
+    walls = set()
+    grid_size = (5, 5)
+
+    path = agent.astar_search(
+        (0, 0),
+        (3, 4),
+        walls,
+        grid_size
+    )
+
+    print("A* path:", path)

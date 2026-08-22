@@ -3,28 +3,26 @@
 import random
 import tkinter as tk
 
-from agent import SearchAgent
-
 
 class VisualGridHuntGame:
-    """
-    Grid environment for the IT3012 Search Agent practical.
-    """
+    """Grid environment for IT3012 Practical 03."""
 
     def __init__(
         self,
-        width=12,
-        height=12,
-        num_food=15,
-        num_opponents=0,
+        width=10,
+        height=10,
+        num_food=10,
+        num_opponents=2,
         custom_walls=None
     ):
+
         self.width = width
         self.height = height
         self.agent_pos = [0, 0]
 
         if custom_walls is not None:
             self.walls = set(custom_walls)
+
         else:
             self.walls = {
                 (2, 2),
@@ -34,7 +32,7 @@ class VisualGridHuntGame:
                 (3, 7)
             }
 
-        # Generate food positions.
+        # Generate food
         self.food_positions = set()
 
         while len(self.food_positions) < num_food:
@@ -49,15 +47,16 @@ class VisualGridHuntGame:
                 self.height - 1
             )
 
-            position = (fx, fy)
+            pos = (fx, fy)
 
             if (
-                position != (0, 0)
-                and position not in self.walls
+                pos != (0, 0)
+                and pos not in self.walls
             ):
-                self.food_positions.add(position)
 
-        # Generate opponents.
+                self.food_positions.add(pos)
+
+        # Generate opponents
         self.opponents = []
 
         while len(self.opponents) < num_opponents:
@@ -72,16 +71,17 @@ class VisualGridHuntGame:
                 self.height - 1
             )
 
-            opponent = [ox, oy]
+            op_pos = [ox, oy]
 
             if (
-                tuple(opponent) != (0, 0)
-                and tuple(opponent) not in self.walls
-                and tuple(opponent) not in self.food_positions
+                tuple(op_pos) != (0, 0)
+                and tuple(op_pos) not in self.walls
+                and tuple(op_pos) not in self.food_positions
             ):
-                self.opponents.append(opponent)
 
-        # Generate toxic traps.
+                self.opponents.append(op_pos)
+
+        # Generate toxic traps
         self.toxic_traps = set()
 
         while len(self.toxic_traps) < 5:
@@ -104,6 +104,7 @@ class VisualGridHuntGame:
                 and trap not in self.food_positions
                 and list(trap) not in self.opponents
             ):
+
                 self.toxic_traps.add(trap)
 
         self.score = 0
@@ -112,69 +113,28 @@ class VisualGridHuntGame:
 
     def get_percept(self) -> dict:
         """
-        Return the environment state to the agent.
+        Expose the global world model to the search agent.
+
+        Required by Practical 03:
+        - grid_size
+        - walls
+        - all_food
         """
 
-        x, y = self.agent_pos
-
-        next_cell = (
-            x,
-            y + 1
-        )
-
-        wall_ahead = (
-            next_cell in self.walls
-            or next_cell[1] >= self.height
-        )
-
         return {
-            "position": (x, y),
-
-            "food_positions": list(
-                self.food_positions
-            ),
-
-            "wall_positions": list(
-                self.walls
-            ),
-
-            "food_here": (
-                x,
-                y
-            ) in self.food_positions,
-
-            "toxin_here": (
-                x,
-                y
-            ) in self.toxic_traps,
-
-            "wall_ahead": wall_ahead,
-
-            # Global state exposed to the SearchAgent.
             "grid_size": (
                 self.width,
                 self.height
             ),
-
-            "walls": list(
-                self.walls
-            ),
-
-            "all_food": list(
-                self.food_positions
-            )
+            "walls": list(self.walls),
+            "all_food": list(self.food_positions)
         }
 
     def execute_action(self, action: str):
-        """
-        Execute one movement action.
-        """
 
         self.steps += 1
 
-        new_pos = list(
-            self.agent_pos
-        )
+        new_pos = list(self.agent_pos)
 
         if action == "Up":
 
@@ -204,7 +164,7 @@ class VisualGridHuntGame:
                 new_pos[0] + 1
             )
 
-        # Wall handling.
+        # Check wall
         if tuple(new_pos) in self.walls:
 
             self.score -= 5
@@ -213,26 +173,24 @@ class VisualGridHuntGame:
 
             self.agent_pos = new_pos
 
-        current_position = tuple(
-            self.agent_pos
-        )
+        # Food
+        tuple_pos = tuple(self.agent_pos)
 
-        # Food collection.
-        if current_position in self.food_positions:
+        if tuple_pos in self.food_positions:
 
             self.food_positions.remove(
-                current_position
+                tuple_pos
             )
 
             self.score += 20
 
-        # Toxic trap.
-        if current_position in self.toxic_traps:
+        # Toxic trap
+        if tuple_pos in self.toxic_traps:
 
             self.score -= 15
 
-        # Move opponents.
-        for opponent in self.opponents:
+        # Move opponents
+        for op in self.opponents:
 
             move = random.choice(
                 [
@@ -246,49 +204,51 @@ class VisualGridHuntGame:
 
             if (
                 move == "Up"
-                and opponent[1] < self.height - 1
+                and op[1] < self.height - 1
             ):
-                opponent[1] += 1
+
+                op[1] += 1
 
             elif (
                 move == "Down"
-                and opponent[1] > 0
+                and op[1] > 0
             ):
-                opponent[1] -= 1
+
+                op[1] -= 1
 
             elif (
                 move == "Left"
-                and opponent[0] > 0
+                and op[0] > 0
             ):
-                opponent[0] -= 1
+
+                op[0] -= 1
 
             elif (
                 move == "Right"
-                and opponent[0] < self.width - 1
+                and op[0] < self.width - 1
             ):
-                opponent[0] += 1
 
-            if opponent == self.agent_pos:
+                op[0] += 1
+
+            if op == self.agent_pos:
 
                 self.score -= 50
                 self.collision = True
 
     def is_done(self) -> bool:
-        """
-        Determine whether the simulation is finished.
-        """
 
         return (
             len(self.food_positions) == 0
-            or self.steps >= 60
+            or self.steps >= 200
             or self.collision
         )
 
 
+# ---------------------------------------------------------
+# GUI
+# ---------------------------------------------------------
+
 class GridGameGUI:
-    """
-    Tkinter interface for the Search Agent.
-    """
 
     def __init__(
         self,
@@ -297,12 +257,14 @@ class GridGameGUI:
         height=12,
         num_food=15,
         num_opponents=0,
-        walls=None
+        walls=None,
+        algorithm="BFS"
     ):
+
         self.root = root
 
         self.root.title(
-            "IT3012 - Search Agent Grid Hunt"
+            "IT3012 - Practical 03 Uninformed Search"
         )
 
         self.env = VisualGridHuntGame(
@@ -313,10 +275,12 @@ class GridGameGUI:
             custom_walls=walls
         )
 
-        # Change this to BFS, DFS, or UCS.
-        self.agent = SearchAgent(
-            algorithm="BFS"
-        )
+        # Import SearchAgent
+        from agent import SearchAgent
+
+        self.agent = SearchAgent()
+
+        self.agent.active_algo = algorithm
 
         max_canvas_dim = 600
 
@@ -328,20 +292,20 @@ class GridGameGUI:
             )
         )
 
-        canvas_width = (
-            self.env.width
-            * self.cell_size
+        canvas_w = (
+            self.env.width *
+            self.cell_size
         )
 
-        canvas_height = (
-            self.env.height
-            * self.cell_size
+        canvas_h = (
+            self.env.height *
+            self.cell_size
         )
 
         self.canvas = tk.Canvas(
             root,
-            width=canvas_width,
-            height=canvas_height,
+            width=canvas_w,
+            height=canvas_h,
             bg="white"
         )
 
@@ -349,13 +313,14 @@ class GridGameGUI:
 
         self.label = tk.Label(
             root,
-            text="Score: 0 | Steps: 0",
+            text=(
+                f"Algorithm: {algorithm} | "
+                f"Score: 0 | Steps: 0"
+            ),
             font=("Arial", 14)
         )
 
-        self.label.pack(
-            pady=10
-        )
+        self.label.pack(pady=10)
 
         self.btn = tk.Button(
             root,
@@ -366,43 +331,36 @@ class GridGameGUI:
             fg="white"
         )
 
-        self.btn.pack(
-            pady=5
-        )
+        self.btn.pack(pady=5)
 
         self.draw_grid()
 
     def draw_grid(self):
-        """
-        Draw the current environment.
-        """
 
         self.canvas.delete("all")
 
-        # Draw grid.
+        # Draw grid
         for x in range(self.env.width):
 
             for y in range(self.env.height):
 
                 x1 = (
-                    x
-                    * self.cell_size
+                    x *
+                    self.cell_size
                 )
 
                 y1 = (
-                    self.env.height
-                    - 1
-                    - y
+                    self.env.height - 1 - y
                 ) * self.cell_size
 
                 x2 = (
-                    x1
-                    + self.cell_size
+                    x1 +
+                    self.cell_size
                 )
 
                 y2 = (
-                    y1
-                    + self.cell_size
+                    y1 +
+                    self.cell_size
                 )
 
                 if (x, y) in self.env.walls:
@@ -432,36 +390,26 @@ class GridGameGUI:
                         y1 + self.cell_size / 2,
                         text="W",
                         fill="white",
-                        font=(
-                            "Arial",
-                            8,
-                            "bold"
-                        )
+                        font=("Arial", 8, "bold")
                     )
 
-        # Draw toxic traps.
+        # Draw toxic traps
         for tx, ty in self.env.toxic_traps:
 
             offset = (
-                self.cell_size
-                * 0.2
+                self.cell_size *
+                0.2
             )
 
             x1 = (
-                tx
-                * self.cell_size
-                + offset
+                tx *
+                self.cell_size +
+                offset
             )
 
             y1 = (
-                (
-                    self.env.height
-                    - 1
-                    - ty
-                )
-                * self.cell_size
-                + offset
-            )
+                self.env.height - 1 - ty
+            ) * self.cell_size + offset
 
             self.canvas.create_rectangle(
                 x1,
@@ -472,29 +420,23 @@ class GridGameGUI:
                 outline="black"
             )
 
-        # Draw food.
+        # Draw food
         for fx, fy in self.env.food_positions:
 
             offset = (
-                self.cell_size
-                * 0.25
+                self.cell_size *
+                0.25
             )
 
             x1 = (
-                fx
-                * self.cell_size
-                + offset
+                fx *
+                self.cell_size +
+                offset
             )
 
             y1 = (
-                (
-                    self.env.height
-                    - 1
-                    - fy
-                )
-                * self.cell_size
-                + offset
-            )
+                self.env.height - 1 - fy
+            ) * self.cell_size + offset
 
             self.canvas.create_oval(
                 x1,
@@ -505,29 +447,23 @@ class GridGameGUI:
                 outline="#d97706"
             )
 
-        # Draw opponents.
+        # Draw opponents
         for ox, oy in self.env.opponents:
 
             offset = (
-                self.cell_size
-                * 0.2
+                self.cell_size *
+                0.2
             )
 
             x1 = (
-                ox
-                * self.cell_size
-                + offset
+                ox *
+                self.cell_size +
+                offset
             )
 
             y1 = (
-                (
-                    self.env.height
-                    - 1
-                    - oy
-                )
-                * self.cell_size
-                + offset
-            )
+                self.env.height - 1 - oy
+            ) * self.cell_size + offset
 
             self.canvas.create_rectangle(
                 x1,
@@ -538,29 +474,23 @@ class GridGameGUI:
                 outline="#7a0000"
             )
 
-        # Draw agent.
+        # Draw agent
         ax, ay = self.env.agent_pos
 
         offset = (
-            self.cell_size
-            * 0.15
+            self.cell_size *
+            0.15
         )
 
         x1 = (
-            ax
-            * self.cell_size
-            + offset
+            ax *
+            self.cell_size +
+            offset
         )
 
         y1 = (
-            (
-                self.env.height
-                - 1
-                - ay
-            )
-            * self.cell_size
-            + offset
-        )
+            self.env.height - 1 - ay
+        ) * self.cell_size + offset
 
         self.canvas.create_oval(
             x1,
@@ -572,9 +502,6 @@ class GridGameGUI:
         )
 
     def run_loop(self):
-        """
-        Start the simulation.
-        """
 
         self.btn.config(
             state="disabled"
@@ -590,7 +517,8 @@ class GridGameGUI:
 
                 action = (
                     self.agent.sense_and_act(
-                        percept
+                        percept,
+                        tuple(self.env.agent_pos)
                     )
                 )
 
@@ -604,12 +532,9 @@ class GridGameGUI:
                     text=(
                         f"Algorithm: "
                         f"{self.agent.active_algo} | "
-                        f"Score: "
-                        f"{self.env.score} | "
-                        f"Steps: "
-                        f"{self.env.steps} | "
-                        f"Action: "
-                        f"{action}"
+                        f"Score: {self.env.score} | "
+                        f"Steps: {self.env.steps} | "
+                        f"Action: {action}"
                     )
                 )
 
@@ -622,18 +547,15 @@ class GridGameGUI:
 
                 if self.env.collision:
 
-                    message = (
-                        "Collision! Game Over! | "
-                        f"Algorithm: "
-                        f"{self.agent.active_algo} | "
-                        f"Final Score: "
-                        f"{self.env.score}"
+                    end_text = (
+                        f"Collision! Game Over! "
+                        f"Final Score: {self.env.score}"
                     )
 
                 else:
 
-                    message = (
-                        "Finished! | "
+                    end_text = (
+                        f"Finished! "
                         f"Algorithm: "
                         f"{self.agent.active_algo} | "
                         f"Final Score: "
@@ -641,7 +563,7 @@ class GridGameGUI:
                     )
 
                 self.label.config(
-                    text=message
+                    text=end_text
                 )
 
                 self.btn.config(
@@ -651,16 +573,24 @@ class GridGameGUI:
         step()
 
 
+# ---------------------------------------------------------
+# Main
+# ---------------------------------------------------------
+
 if __name__ == "__main__":
 
     root = tk.Tk()
+
+    # Change this to BFS, DFS, UCS or ASTAR
+    ALGORITHM = "ASTAR"
 
     app = GridGameGUI(
         root,
         width=12,
         height=12,
         num_food=15,
-        num_opponents=0
+        num_opponents=0,
+        algorithm=ALGORITHM
     )
 
     root.mainloop()
